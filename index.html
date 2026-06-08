@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>AirTube Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+:root{
+  --bg:#0a0a0f;--card:#13131c;--surf:#1b1b27;--surf2:#23232f;--line:#2a2a38;--line2:#363648;
+  --red:#ff4444;--accent:#ff4444;--grad:linear-gradient(120deg,#ff4444,#ff8e53);
+  --green:#4fd97f;--gradG:linear-gradient(120deg,#4fd97f,#22d3ee);
+  --dim:#52526a;--muted:#85859e;--text:#f0f0f7;--text2:#b8b8d0;--yellow:#fbbf24;
+  --mono:'JetBrains Mono',monospace;--sans:'Space Grotesk',sans-serif;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);overflow:hidden;}
+.app{display:flex;flex-direction:column;height:100%;max-height:100dvh;}
+
+.topbar{display:flex;align-items:center;padding:0 16px;padding-top:var(--safe-t);height:calc(54px + var(--safe-t));background:var(--card);border-bottom:1px solid var(--line);flex-shrink:0;gap:10px;}
+.brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px;}
+.brand .logo{width:28px;height:28px;border-radius:8px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 16px rgba(255,68,68,.45);}
+.brand em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.status-dot{margin-left:auto;font-family:var(--mono);font-size:9px;padding:4px 9px;border-radius:20px;background:var(--surf);border:1px solid var(--line2);color:var(--muted);display:flex;align-items:center;gap:5px;}
+.status-dot.online{border-color:rgba(79,217,127,.5);color:var(--green);}
+.status-dot .d{width:5px;height:5px;border-radius:50%;background:currentColor;}
+
+.search-bar{display:flex;gap:8px;padding:12px 14px;flex-shrink:0;background:var(--card);border-bottom:1px solid var(--line);}
+.search-box{flex:1;display:flex;align-items:center;gap:8px;background:var(--surf);border:1.5px solid var(--line2);border-radius:12px;padding:0 12px;height:46px;}
+.search-box:focus-within{border-color:var(--accent);}
+.search-box input{flex:1;background:none;border:none;outline:none;color:var(--text);font-family:var(--sans);font-size:14px;}
+.search-box input::placeholder{color:var(--dim);}
+.search-go{background:var(--grad);border:none;color:#fff;border-radius:12px;width:50px;height:46px;font-size:18px;cursor:pointer;flex-shrink:0;}
+.search-go:active{transform:scale(.92);}
+
+.tabs{display:flex;background:var(--card);border-bottom:1px solid var(--line);flex-shrink:0;padding:0 6px;}
+.tab{flex:1;padding:11px 6px;font-size:12px;font-weight:600;text-align:center;cursor:pointer;color:var(--muted);position:relative;display:flex;align-items:center;justify-content:center;gap:5px;}
+.tab.active{color:var(--text);}
+.tab.active::after{content:'';position:absolute;bottom:0;left:22%;right:22%;height:2.5px;background:var(--grad);border-radius:3px;}
+.tab .badge{font-family:var(--mono);font-size:9px;background:var(--surf2);padding:1px 6px;border-radius:10px;}
+.tab.active .badge{background:var(--grad);color:#fff;}
+
+.tc{display:none;flex-direction:column;flex:1;overflow:hidden;min-height:0;}
+.tc.active{display:flex;}
+.scroll{flex:1;overflow-y:auto;padding:8px;min-height:0;padding-bottom:calc(12px + var(--safe-b));}
+.scroll::-webkit-scrollbar{display:none;}
+.empty{padding:40px 16px;text-align:center;font-family:var(--mono);font-size:10px;color:var(--dim);line-height:2.2;}
+.empty .big{font-size:32px;display:block;margin-bottom:10px;opacity:.4;}
+
+.item{display:flex;align-items:center;gap:11px;padding:9px;border-radius:13px;border:1px solid transparent;margin-bottom:6px;background:var(--card);}
+.thumb-wrap{position:relative;flex-shrink:0;}
+.thumb{width:104px;height:58px;border-radius:9px;object-fit:cover;background:var(--surf);border:1px solid var(--line2);display:block;}
+.thumb-dur{position:absolute;bottom:3px;right:3px;background:rgba(0,0,0,.85);color:#fff;font-family:var(--mono);font-size:8px;padding:1px 4px;border-radius:4px;}
+.item-body{flex:1;min-width:0;}
+.item-title{font-size:12.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.item-ch{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.dl-btn{background:var(--grad);border:none;color:#fff;border-radius:10px;padding:8px 13px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;font-family:var(--sans);}
+.dl-btn:active{transform:scale(.92);}
+
+/* quality sheet */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:100;display:none;align-items:flex-end;justify-content:center;}
+.modal.show{display:flex;}
+.sheet-card{background:var(--card);border-top-left-radius:20px;border-top-right-radius:20px;width:100%;max-width:520px;max-height:80vh;overflow-y:auto;padding:18px 16px calc(18px + var(--safe-b));border:1px solid var(--line2);border-bottom:none;}
+.sheet-card::-webkit-scrollbar{display:none;}
+.sheet-grip{width:40px;height:4px;background:var(--line2);border-radius:3px;margin:0 auto 14px;}
+.sheet-title{font-size:13px;font-weight:600;line-height:1.4;margin-bottom:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.sheet-ch{font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:16px;}
+.q-label{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin:14px 0 8px;}
+.q-grid{display:flex;flex-direction:column;gap:7px;}
+.q-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:11px;background:var(--surf);border:1px solid var(--line2);cursor:pointer;transition:all .15s;}
+.q-row:active{transform:scale(.98);}
+.q-row.sel{border-color:var(--accent);background:rgba(255,68,68,.1);}
+.q-res{font-weight:700;font-size:14px;}
+.q-size{font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto;}
+.q-tag{font-family:var(--mono);font-size:8px;background:var(--surf2);padding:2px 7px;border-radius:5px;color:var(--muted);}
+.q-tag.best{background:var(--grad);color:#fff;}
+.opt-row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:11px;background:var(--surf);border:1px solid var(--line2);margin-bottom:8px;cursor:pointer;}
+.opt-row .cbx{width:20px;height:20px;border-radius:6px;border:2px solid var(--line2);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;}
+.opt-row.on .cbx{background:var(--green);border-color:var(--green);}
+.opt-row .opt-txt{font-size:13px;font-weight:500;}
+.opt-row .opt-sub{font-family:var(--mono);font-size:9px;color:var(--muted);}
+.modal-actions{display:flex;gap:10px;margin-top:18px;}
+.btn{flex:1;font-family:var(--sans);font-size:14px;font-weight:700;padding:14px;border-radius:13px;border:none;cursor:pointer;}
+.btn-go{background:var(--grad);color:#fff;}
+.btn-go:active{transform:scale(.97);}
+.btn-x{background:var(--surf);border:1px solid var(--line2);color:var(--muted);flex:0 0 auto;padding:14px 22px;}
+
+.modeswitch{display:flex;gap:8px;margin-bottom:6px;}
+.modeswitch button{flex:1;padding:10px;border-radius:11px;border:1px solid var(--line2);background:var(--surf);color:var(--muted);font-family:var(--sans);font-weight:600;font-size:13px;cursor:pointer;}
+.modeswitch button.on{border-color:var(--accent);background:rgba(255,68,68,.12);color:var(--text);}
+
+/* job rows */
+.job{padding:11px;border-radius:13px;background:var(--card);border:1px solid var(--line2);margin-bottom:8px;}
+.job-top{display:flex;align-items:center;gap:10px;}
+.job-title{flex:1;font-size:12px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.job-state{font-family:var(--mono);font-size:9px;padding:3px 8px;border-radius:20px;flex-shrink:0;}
+.st-downloading{background:rgba(251,191,36,.15);color:var(--yellow);border:1px solid rgba(251,191,36,.4);}
+.st-processing,.st-uploading{background:rgba(34,211,238,.15);color:#22d3ee;border:1px solid rgba(34,211,238,.4);}
+.st-done{background:rgba(79,217,127,.15);color:var(--green);border:1px solid rgba(79,217,127,.4);}
+.st-error{background:rgba(255,68,68,.15);color:var(--red);border:1px solid rgba(255,68,68,.4);}
+.st-queued{background:var(--surf2);color:var(--muted);}
+.job-bar{height:6px;background:var(--surf);border-radius:6px;overflow:hidden;margin-top:9px;}
+.job-fill{height:100%;background:var(--grad);border-radius:6px;transition:width .4s;width:0%;}
+.job-meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:6px;}
+.job-actions{display:flex;gap:8px;margin-top:9px;}
+.job-act{flex:1;background:var(--surf);border:1px solid var(--line2);color:var(--text2);border-radius:9px;padding:8px;font-size:11px;font-weight:600;font-family:var(--sans);cursor:pointer;text-align:center;text-decoration:none;}
+.job-act.save:active{background:rgba(79,217,127,.15);border-color:var(--green);color:var(--green);}
+
+#toast{position:fixed;bottom:calc(18px + var(--safe-b));left:50%;transform:translateX(-50%) translateY(70px);background:rgba(27,27,39,.96);border:1px solid var(--line2);border-radius:13px;padding:11px 20px;font-family:var(--mono);font-size:11px;color:var(--text);z-index:999;opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+#toast.ok{border-color:rgba(79,217,127,.5);color:var(--green);}
+#toast.err{border-color:rgba(255,68,68,.5);color:var(--red);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><span class="logo">&#11015;</span><span>Air<em>Tube</em></span></div>
+    <div class="status-dot" id="status"><span class="d"></span>checking</div>
+  </div>
+
+  <div class="search-bar">
+    <div class="search-box">
+      <span style="color:var(--muted);font-size:14px">&#128269;</span>
+      <input id="q" placeholder="Search YouTube to download..." onkeydown="if(event.key==='Enter')doSearch()"/>
+    </div>
+    <button class="search-go" onclick="doSearch()">&#8594;</button>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-search" onclick="switchTab('search')">Search <span class="badge" id="badge-search">0</span></div>
+    <div class="tab" id="tab-jobs" onclick="switchTab('jobs')">Downloads <span class="badge" id="badge-jobs">0</span></div>
+  </div>
+
+  <div class="tc active" id="tc-search">
+    <div class="scroll" id="search-scroll">
+      <div class="empty"><span class="big">&#11015;</span>Search YouTube, pick quality, download.<br>Saved to your phone storage.</div>
+    </div>
+  </div>
+
+  <div class="tc" id="tc-jobs">
+    <div class="scroll" id="jobs-scroll">
+      <div class="empty"><span class="big">&#128229;</span>No downloads yet.</div>
+    </div>
+  </div>
+</div>
+
+<!-- QUALITY MODAL -->
+<div class="modal" id="modal">
+  <div class="sheet-card">
+    <div class="sheet-grip"></div>
+    <div class="sheet-title" id="m-title">-</div>
+    <div class="sheet-ch" id="m-ch"></div>
+
+    <div class="modeswitch">
+      <button id="m-mode-video" class="on" onclick="setMode('video')">&#127909; Video</button>
+      <button id="m-mode-audio" onclick="setMode('audio')">&#127925; Audio (MP3)</button>
+    </div>
+
+    <div id="quality-section">
+      <div class="q-label">Resolution</div>
+      <div class="q-grid" id="q-grid"><div class="empty">Loading qualities...</div></div>
+    </div>
+
+    <div class="q-label">Options</div>
+    <div class="opt-row" id="tg-opt" onclick="toggleTg()">
+      <div class="cbx" id="tg-cbx"></div>
+      <div>
+        <div class="opt-txt">Also send to Telegram</div>
+        <div class="opt-sub" id="tg-sub">requires TG_BOT_TOKEN on server</div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-x" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-go" onclick="startDownload()">&#11015; Download</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API='https://yt--air--78q4gfqgnf5j.code.run';
+let results=[], jobs=[], pollTimer=null;
+let cur={id:null,title:'',channel:'',thumb:'',mode:'video',height:null,qualities:[],tg:false};
+let tgReady=false;
+
+fetch(API+'/').then(r=>r.json()).then(d=>{
+  const s=document.getElementById('status'); s.classList.add('online'); s.innerHTML='<span class="d"></span>online';
+  tgReady=d.telegram_ready;
+  if(!tgReady){ document.getElementById('tg-sub').textContent='set TG_BOT_TOKEN + TG_CHAT_ID on server'; }
+  else { document.getElementById('tg-sub').textContent='ready'; }
+}).catch(()=>{ document.getElementById('status').innerHTML='<span class="d"></span>offline'; });
+
+function switchTab(t){ ['search','jobs'].forEach(id=>{ document.getElementById('tab-'+id).classList.toggle('active',id===t); document.getElementById('tc-'+id).classList.toggle('active',id===t); }); }
+
+async function doSearch(){
+  const q=document.getElementById('q').value.trim(); if(!q)return;
+  const el=document.getElementById('search-scroll');
+  el.innerHTML='<div class="empty"><span class="big">&#8987;</span>Searching...</div>';
+  switchTab('search');
+  try{
+    const d=await(await fetch(API+'/search?q='+encodeURIComponent(q))).json();
+    if(d.status!=='success')throw new Error(d.message);
+    results=d.results; document.getElementById('badge-search').textContent=results.length;
+    el.innerHTML=results.map((r,i)=>`
+      <div class="item">
+        <div class="thumb-wrap"><img class="thumb" src="${r.thumbnail}" onerror="this.style.opacity=.3">${r.duration?`<div class="thumb-dur">${r.duration}</div>`:''}</div>
+        <div class="item-body"><div class="item-title">${esc(r.title)}</div><div class="item-ch">${esc(r.channel)}</div></div>
+        <button class="dl-btn" onclick="openModal(${i})">&#11015;</button>
+      </div>`).join('');
+  }catch(e){ el.innerHTML='<div class="empty"><span class="big">&#9888;</span>'+esc(e.message||'Error')+'<br>Is the server running?</div>'; }
+}
+
+async function openModal(i){
+  const r=results[i]; if(!r)return;
+  cur={id:r.id,title:r.title,channel:r.channel,thumb:r.thumbnail,mode:'video',height:null,qualities:[],tg:false};
+  document.getElementById('m-title').textContent=r.title;
+  document.getElementById('m-ch').textContent=r.channel;
+  document.getElementById('tg-opt').classList.remove('on');
+  document.getElementById('tg-cbx').textContent='';
+  setMode('video');
+  document.getElementById('q-grid').innerHTML='<div class="empty">Loading qualities...</div>';
+  document.getElementById('modal').classList.add('show');
+  try{
+    const d=await(await fetch(API+'/formats?id='+encodeURIComponent(r.id))).json();
+    if(d.status!=='success')throw new Error(d.message);
+    cur.qualities=d.qualities;
+    renderQualities();
+  }catch(e){ document.getElementById('q-grid').innerHTML='<div class="empty">'+esc(e.message||'Failed to load qualities')+'</div>'; }
+}
+
+function renderQualities(){
+  const g=document.getElementById('q-grid');
+  if(!cur.qualities.length){ g.innerHTML='<div class="empty">No video formats found</div>'; return; }
+  // default-select the highest
+  if(cur.height===null) cur.height=cur.qualities[0].height;
+  g.innerHTML=cur.qualities.map((q,idx)=>`
+    <div class="q-row ${q.height===cur.height?'sel':''}" onclick="pickQuality(${q.height})">
+      <span class="q-res">${q.label}</span>
+      ${idx===0?'<span class="q-tag best">BEST</span>':''}
+      <span class="q-size">${q.size||''}</span>
+    </div>`).join('');
+}
+function pickQuality(h){ cur.height=h; renderQualities(); }
+
+function setMode(m){
+  cur.mode=m;
+  document.getElementById('m-mode-video').classList.toggle('on',m==='video');
+  document.getElementById('m-mode-audio').classList.toggle('on',m==='audio');
+  document.getElementById('quality-section').style.display=(m==='audio')?'none':'block';
+}
+function toggleTg(){
+  if(!tgReady){ toast('Set TG_BOT_TOKEN + TG_CHAT_ID on server','err'); return; }
+  cur.tg=!cur.tg;
+  document.getElementById('tg-opt').classList.toggle('on',cur.tg);
+  document.getElementById('tg-cbx').textContent=cur.tg?'\u2713':'';
+}
+function closeModal(){ document.getElementById('modal').classList.remove('show'); }
+
+async function startDownload(){
+  closeModal();
+  switchTab('jobs');
+  try{
+    const body={id:cur.id,mode:cur.mode,height:cur.mode==='audio'?null:cur.height,telegram:cur.tg};
+    const d=await(await fetch(API+'/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+    if(d.status!=='success')throw new Error(d.message);
+    jobs.unshift({job:d.job,title:cur.title,thumb:cur.thumb,mode:cur.mode,state:'queued',percent:0,speed:'',eta:null,tg:cur.tg});
+    document.getElementById('badge-jobs').textContent=jobs.length;
+    renderJobs();
+    startPolling();
+    toast('Download started','ok');
+  }catch(e){ toast(e.message||'Failed','err'); }
+}
+
+function startPolling(){
+  if(pollTimer)return;
+  pollTimer=setInterval(async()=>{
+    const active=jobs.filter(j=>!['done','error'].includes(j.state));
+    if(!active.length){ clearInterval(pollTimer); pollTimer=null; return; }
+    for(const j of active){
+      try{
+        const d=await(await fetch(API+'/progress?job='+j.job)).json();
+        if(d.status==='success'){ j.state=d.state;j.percent=d.percent;j.speed=d.speed;j.eta=d.eta;j.file=d.file;j.error=d.error;j.tgResult=d.telegram; if(d.title)j.title=d.title; }
+      }catch{}
+    }
+    renderJobs();
+  },1000);
+}
+
+function renderJobs(){
+  const el=document.getElementById('jobs-scroll');
+  if(!jobs.length){ el.innerHTML='<div class="empty"><span class="big">&#128229;</span>No downloads yet.</div>'; return; }
+  el.innerHTML=jobs.map(j=>{
+    const stClass='st-'+(j.state||'queued');
+    const stLabel=({queued:'Queued',downloading:'Downloading',processing:'Merging',uploading:'To Telegram',done:'Done',error:'Failed'})[j.state]||j.state;
+    const showBar=['queued','downloading','processing','uploading'].includes(j.state);
+    return `<div class="job">
+      <div class="job-top">
+        <div class="job-title">${esc(j.title)}</div>
+        <div class="job-state ${stClass}">${stLabel}</div>
+      </div>
+      ${showBar?`<div class="job-bar"><div class="job-fill" style="width:${j.percent||0}%"></div></div>
+      <div class="job-meta"><span>${j.percent||0}%</span><span>${j.speed||''} ${j.eta?('ETA '+j.eta+'s'):''}</span></div>`:''}
+      ${j.state==='error'?`<div class="job-meta"><span style="color:var(--red)">${esc(j.error||'error')}</span></div>`:''}
+      ${j.state==='done'?`<div class="job-actions">
+        <a class="job-act save" href="${API}/file?job=${j.job}" target="_blank">&#11015; Save to device</a>
+        ${j.tg?`<span class="job-act">TG: ${esc(j.tgResult||'sent')}</span>`:''}
+      </div>
+      <div class="job-meta"><span>Saved on phone: ${esc(j.file||'')}</span></div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+let toastT; function toast(m,t=''){ const el=document.getElementById('toast'); el.textContent=m; el.className='show '+t; clearTimeout(toastT); toastT=setTimeout(()=>el.className='',2800); }
+</script>
+</body>
+</html>
